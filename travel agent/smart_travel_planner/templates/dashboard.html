@@ -1,0 +1,204 @@
+{% extends "base.html" %}
+{% block title %}Dashboard — TravelAI{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div class="container">
+    <h1 class="page-title"><i class="bi bi-speedometer2 me-2"></i>My Travel Dashboard</h1>
+    <p class="page-sub">Manage your trips, view itineraries and track your adventures.</p>
+  </div>
+</div>
+
+<div class="container py-5">
+  <!-- Stats Row -->
+  <div class="row g-3 mb-5">
+    {% for icon, label, value, color in [
+      ("bi-suitcase-lg", "Total Trips", trips|length, "primary"),
+      ("bi-calendar-check", "Upcoming", upcoming|length, "info"),
+      ("bi-check-circle-fill", "Completed", completed|length, "success"),
+      ("bi-heart-fill", "Favourites", favorites|length, "danger"),
+    ] %}
+    <div class="col-sm-6 col-lg-3">
+      <div class="stat-card bg-{{ color }}-subtle border-0 shadow-sm">
+        <div class="d-flex align-items-center justify-content-between">
+          <div>
+            <p class="stat-label text-{{ color }}">{{ label }}</p>
+            <h3 class="stat-value">{{ value }}</h3>
+          </div>
+          <div class="stat-icon bg-{{ color }} bg-opacity-10 text-{{ color }}">
+            <i class="bi {{ icon }} fs-2"></i>
+          </div>
+        </div>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+
+  <div class="row g-4">
+    <!-- Left: Trips list -->
+    <div class="col-lg-8">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h5 class="fw-bold mb-0"><i class="bi bi-map-fill me-2 text-primary"></i>My Trips</h5>
+        <a href="{{ url_for('trips.planner') }}" class="btn btn-primary btn-sm">
+          <i class="bi bi-plus-lg me-1"></i>New Trip
+        </a>
+      </div>
+
+      {% if trips %}
+        <!-- Filter tabs -->
+        <ul class="nav nav-pills mb-3" id="tripFilter">
+          <li class="nav-item"><a class="nav-link active" data-filter="all" href="#">All ({{ trips|length }})</a></li>
+          <li class="nav-item"><a class="nav-link" data-filter="upcoming" href="#">Upcoming ({{ upcoming|length }})</a></li>
+          <li class="nav-item"><a class="nav-link" data-filter="completed" href="#">Completed ({{ completed|length }})</a></li>
+          <li class="nav-item"><a class="nav-link" data-filter="favorite" href="#">❤️ Favourites ({{ favorites|length }})</a></li>
+        </ul>
+
+        <div id="tripCards">
+          {% for trip in trips %}
+          <div class="trip-card mb-3
+            {% if trip.status == 'upcoming' %}filter-upcoming{% elif trip.status == 'completed' %}filter-completed{% endif %}
+            {% if trip.is_favorite %}filter-favorite{% endif %}">
+            <div class="card border-0 shadow-sm hover-lift">
+              <div class="card-body">
+                <div class="d-flex justify-content-between align-items-start">
+                  <div class="flex-grow-1">
+                    <div class="d-flex align-items-center gap-2 mb-1">
+                      <span class="badge bg-{% if trip.status == 'upcoming' %}primary{% elif trip.status == 'ongoing' %}success{% else %}secondary{% endif %}">
+                        {{ trip.status.capitalize() }}
+                      </span>
+                      {% if trip.is_favorite %}<i class="bi bi-heart-fill text-danger"></i>{% endif %}
+                    </div>
+                    <h6 class="fw-bold mb-1">{{ trip.trip_name }}</h6>
+                    <p class="text-muted small mb-2">
+                      <i class="bi bi-geo-alt-fill me-1 text-primary"></i>{{ trip.origin }} → <strong>{{ trip.destination }}</strong>
+                    </p>
+                    <div class="d-flex flex-wrap gap-3 small text-muted">
+                      <span><i class="bi bi-calendar3 me-1"></i>{{ trip.start_date }} → {{ trip.end_date }}</span>
+                      <span><i class="bi bi-people me-1"></i>{{ trip.num_travelers }} pax</span>
+                      <span><i class="bi bi-currency-dollar me-1"></i>{{ trip.currency }} {{ "{:,.0f}".format(trip.budget) }}</span>
+                      <span><i class="bi bi-moon me-1"></i>{{ trip.duration_days() }} days</span>
+                    </div>
+                    {% if trip.interests_list() %}
+                    <div class="mt-2">
+                      {% for i in trip.interests_list()[:4] %}
+                      <span class="badge bg-light text-muted border me-1">{{ i }}</span>
+                      {% endfor %}
+                    </div>
+                    {% endif %}
+                  </div>
+                  <div class="d-flex flex-column gap-1 ms-2">
+                    <a href="{{ url_for('trips.view_trip', trip_id=trip.id) }}" class="btn btn-primary btn-sm">
+                      <i class="bi bi-eye-fill me-1"></i>View
+                    </a>
+                    <a href="{{ url_for('trips.download_pdf', trip_id=trip.id) }}" class="btn btn-outline-secondary btn-sm">
+                      <i class="bi bi-file-pdf me-1"></i>PDF
+                    </a>
+                    <form action="{{ url_for('trips.delete_trip', trip_id=trip.id) }}" method="POST"
+                          onsubmit="return confirm('Delete this trip?')">
+                      <button type="submit" class="btn btn-outline-danger btn-sm w-100">
+                        <i class="bi bi-trash3"></i>
+                      </button>
+                    </form>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+      {% else %}
+        <div class="empty-state text-center py-5">
+          <div class="empty-icon mb-3">✈️</div>
+          <h5 class="fw-semibold">No trips planned yet</h5>
+          <p class="text-muted">Use the AI planner to generate your first personalised itinerary.</p>
+          <a href="{{ url_for('trips.planner') }}" class="btn btn-primary mt-2">
+            <i class="bi bi-magic me-2"></i>Plan Your First Trip
+          </a>
+        </div>
+      {% endif %}
+    </div>
+
+    <!-- Right: Sidebar -->
+    <div class="col-lg-4">
+      <!-- Budget Summary -->
+      <div class="card border-0 shadow-sm mb-4">
+        <div class="card-header fw-semibold bg-success text-white">
+          <i class="bi bi-piggy-bank-fill me-2"></i>Budget Summary
+        </div>
+        <div class="card-body">
+          <div class="text-center mb-3">
+            <h3 class="text-success fw-bold">
+              {{ trips[0].currency if trips else 'USD' }}
+              {{ "{:,.0f}".format(total_budget) }}
+            </h3>
+            <p class="text-muted small">Total budget across {{ trips|length }} trip{{ 's' if trips|length != 1 else '' }}</p>
+          </div>
+          {% if trips %}
+          <div class="list-group list-group-flush">
+            {% for trip in trips[:5] %}
+            <div class="list-group-item px-0 border-0 d-flex justify-content-between align-items-center">
+              <span class="small text-truncate me-2">{{ trip.destination }}</span>
+              <span class="badge bg-primary-subtle text-primary">{{ trip.currency }} {{ "{:,.0f}".format(trip.budget) }}</span>
+            </div>
+            {% endfor %}
+          </div>
+          {% endif %}
+        </div>
+      </div>
+
+      <!-- AI Chat Shortcut -->
+      <div class="card border-0 shadow-sm mb-4 bg-primary text-white">
+        <div class="card-body text-center py-4">
+          <i class="bi bi-chat-dots-fill fs-1 mb-2"></i>
+          <h6 class="fw-bold">Ask TravelAI</h6>
+          <p class="small text-white-50">Get instant answers about destinations, food, transport and more.</p>
+          <a href="{{ url_for('trips.chat') }}" class="btn btn-light btn-sm px-4">
+            <i class="bi bi-arrow-right me-1"></i>Open Chat
+          </a>
+        </div>
+      </div>
+
+      <!-- Favourite Destinations -->
+      {% if favorites %}
+      <div class="card border-0 shadow-sm">
+        <div class="card-header fw-semibold"><i class="bi bi-heart-fill text-danger me-2"></i>Favourite Trips</div>
+        <div class="list-group list-group-flush">
+          {% for trip in favorites[:5] %}
+          <a href="{{ url_for('trips.view_trip', trip_id=trip.id) }}" class="list-group-item list-group-item-action border-0">
+            <div class="d-flex justify-content-between align-items-center">
+              <div>
+                <div class="fw-semibold small">{{ trip.destination }}</div>
+                <div class="text-muted x-small">{{ trip.start_date }}</div>
+              </div>
+              <i class="bi bi-arrow-right text-primary"></i>
+            </div>
+          </a>
+          {% endfor %}
+        </div>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  // Trip filter tabs
+  document.querySelectorAll('#tripFilter .nav-link').forEach(link => {
+    link.addEventListener('click', function(e) {
+      e.preventDefault();
+      document.querySelectorAll('#tripFilter .nav-link').forEach(l => l.classList.remove('active'));
+      this.classList.add('active');
+      const filter = this.dataset.filter;
+      document.querySelectorAll('.trip-card').forEach(card => {
+        if (filter === 'all' || card.classList.contains(`filter-${filter}`)) {
+          card.style.display = '';
+        } else {
+          card.style.display = 'none';
+        }
+      });
+    });
+  });
+</script>
+{% endblock %}

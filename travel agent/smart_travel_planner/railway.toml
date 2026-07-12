@@ -1,0 +1,8 @@
+# railway.toml — Deploy to Railway (https://railway.app)
+[build]
+builder = "NIXPACKS"
+
+[deploy]
+startCommand = "gunicorn wsgi:app --bind 0.0.0.0:$PORT --workers 2 --timeout 120 --preload"
+restartPolicyType = "ON_FAILURE"
+restartPolicyMaxRetries = 3

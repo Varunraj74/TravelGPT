@@ -1,0 +1,216 @@
+{% extends "base.html" %}
+{% block title %}AI Chat — TravelAI{% endblock %}
+{% block extra_css %}
+<style>
+  .chat-container { height: calc(100vh - 280px); min-height: 480px; display: flex; flex-direction: column; }
+  .chat-messages { flex: 1; overflow-y: auto; padding: 1.25rem; background: #f8fafc; border-radius: 12px 12px 0 0; }
+  .chat-input-area { padding: 1rem; background: #fff; border-top: 1px solid #e5e7eb; border-radius: 0 0 12px 12px; }
+  .chat-bubble { max-width: 75%; padding: .65rem 1rem; border-radius: 18px; font-size: .9rem; line-height: 1.5; }
+  .bubble-user { background: #1a56db; color: #fff; border-bottom-right-radius: 4px; margin-left: auto; }
+  .bubble-ai { background: #fff; color: #374151; border: 1px solid #e5e7eb; border-bottom-left-radius: 4px; box-shadow: 0 1px 4px rgba(0,0,0,.06); }
+  .bubble-time { font-size: .7rem; color: #9ca3af; margin-top: 2px; }
+  .suggestion-chip { cursor: pointer; padding: .35rem .8rem; background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 50px; font-size: .8rem; color: #1a56db; transition: all .2s; }
+  .suggestion-chip:hover { background: #1a56db; color: #fff; }
+  .typing-indicator span { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #94a3b8; animation: bounce .8s infinite; }
+  .typing-indicator span:nth-child(2) { animation-delay: .15s; }
+  .typing-indicator span:nth-child(3) { animation-delay: .3s; }
+  @keyframes bounce { 0%,80%,100%{transform:translateY(0)} 40%{transform:translateY(-6px)} }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div class="container">
+    <h1 class="page-title"><i class="bi bi-chat-dots-fill me-2"></i>AI Travel Chat</h1>
+    <p class="page-sub">Ask TravelAI anything — powered by IBM watsonx.ai Granite.</p>
+  </div>
+</div>
+
+<div class="container py-4">
+  <div class="row g-4">
+    <!-- Chat Window -->
+    <div class="col-lg-8">
+      <div class="card border-0 shadow chat-container">
+        <div class="chat-messages" id="chatMessages">
+          <!-- Welcome Message -->
+          <div class="d-flex gap-2 mb-3">
+            <div class="chat-avatar bg-primary text-white rounded-circle d-flex align-items-center justify-content-center flex-shrink-0" style="width:36px;height:36px;">
+              <i class="bi bi-cpu-fill"></i>
+            </div>
+            <div>
+              <div class="bubble-ai chat-bubble">
+                👋 Hi! I'm TravelAI, your IBM Granite-powered assistant.
+                Ask me anything about destinations, food, hotels, transport, budgeting, or travel tips!
+              </div>
+              <div class="bubble-time ms-2">TravelAI</div>
+            </div>
+          </div>
+
+          <!-- Previous messages -->
+          {% for msg in recent_msgs %}
+          <div class="d-flex gap-2 mb-3 {{ 'justify-content-end' if msg.role == 'user' else '' }}">
+            {% if msg.role == 'assistant' %}
+            <div class="chat-avatar bg-primary text-white rounded-circle d-flex align-items-center justify-content-center flex-shrink-0" style="width:36px;height:36px;">
+              <i class="bi bi-cpu-fill"></i>
+            </div>
+            {% endif %}
+            <div class="{{ 'text-end' if msg.role == 'user' else '' }}">
+              <div class="chat-bubble {{ 'bubble-user' if msg.role == 'user' else 'bubble-ai' }}">{{ msg.content }}</div>
+              <div class="bubble-time {{ 'text-end' if msg.role == 'user' else '' }} me-1">{{ msg.timestamp.strftime('%H:%M') }}</div>
+            </div>
+            {% if msg.role == 'user' %}
+            <div class="chat-avatar bg-secondary text-white rounded-circle d-flex align-items-center justify-content-center flex-shrink-0" style="width:36px;height:36px;">
+              <i class="bi bi-person-fill"></i>
+            </div>
+            {% endif %}
+          </div>
+          {% endfor %}
+
+          <!-- Typing indicator (hidden by default) -->
+          <div id="typingIndicator" class="d-flex gap-2 mb-3 d-none">
+            <div class="chat-avatar bg-primary text-white rounded-circle d-flex align-items-center justify-content-center flex-shrink-0" style="width:36px;height:36px;"><i class="bi bi-cpu-fill"></i></div>
+            <div class="bubble-ai chat-bubble typing-indicator"><span></span><span></span><span></span></div>
+          </div>
+        </div>
+
+        <!-- Input Area -->
+        <div class="chat-input-area">
+          <!-- Suggestion Chips -->
+          <div class="d-flex flex-wrap gap-2 mb-2" id="suggestions">
+            {% for chip in ["Best time to visit Paris?","Budget tips for Bali","Top restaurants in Tokyo","Safety tips for solo travel","What to pack for a beach trip?"] %}
+            <span class="suggestion-chip" data-msg="{{ chip }}">{{ chip }}</span>
+            {% endfor %}
+          </div>
+          <div class="input-group">
+            {% if trips %}
+            <select class="form-select flex-shrink-0" style="max-width:160px;" id="tripContext">
+              <option value="">No trip context</option>
+              {% for trip in trips %}
+              <option value="{{ trip.id }}">{{ trip.destination }}</option>
+              {% endfor %}
+            </select>
+            {% endif %}
+            <input type="text" class="form-control" id="chatInput" placeholder="Ask TravelAI anything…" />
+            <button class="btn btn-primary px-4" id="chatSendBtn">
+              <i class="bi bi-send-fill"></i>
+            </button>
+          </div>
+          <p class="text-muted x-small mt-2 mb-0"><i class="bi bi-cpu me-1"></i>Powered by IBM watsonx.ai Granite — responses may vary.</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Sidebar: Topics & Context -->
+    <div class="col-lg-4">
+      <!-- Active Trip -->
+      {% if trips %}
+      <div class="card border-0 shadow-sm mb-4">
+        <div class="card-header fw-semibold"><i class="bi bi-suitcase me-2 text-primary"></i>Your Trips</div>
+        <div class="list-group list-group-flush">
+          {% for trip in trips %}
+          <div class="list-group-item border-0 d-flex justify-content-between align-items-center">
+            <div>
+              <div class="small fw-semibold">{{ trip.destination }}</div>
+              <div class="x-small text-muted">{{ trip.start_date }}</div>
+            </div>
+            <a href="{{ url_for('trips.view_trip', trip_id=trip.id) }}" class="btn btn-sm btn-outline-primary">View</a>
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+      {% endif %}
+
+      <!-- Quick Topics -->
+      <div class="card border-0 shadow-sm mb-4">
+        <div class="card-header fw-semibold"><i class="bi bi-lightning-fill me-2 text-warning"></i>Quick Topics</div>
+        <div class="card-body">
+          <div class="d-flex flex-wrap gap-2">
+            {% for topic in ["Attractions","Hotels","Restaurants","Transport","Budget","Weather","Safety","Packing","Visa Info","Local Customs","Best Season","Hidden Gems"] %}
+            <span class="badge bg-light text-muted border suggestion-chip p-2" data-msg="Tell me about {{ topic }} for my destination">{{ topic }}</span>
+            {% endfor %}
+          </div>
+        </div>
+      </div>
+
+      <!-- About TravelAI -->
+      <div class="card border-0 shadow-sm bg-primary text-white">
+        <div class="card-body">
+          <h6 class="fw-bold"><i class="bi bi-cpu-fill me-2"></i>About TravelAI</h6>
+          <p class="small text-white-50 mb-0">Powered by IBM watsonx.ai and the Granite language model. Provides personalised travel advice, itinerary suggestions, safety tips and local recommendations.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  const chatMessages = document.getElementById('chatMessages');
+  const chatInput = document.getElementById('chatInput');
+  const sendBtn = document.getElementById('chatSendBtn');
+  const typingIndicator = document.getElementById('typingIndicator');
+  const tripCtx = document.getElementById('tripContext');
+
+  function scrollToBottom() {
+    chatMessages.scrollTop = chatMessages.scrollHeight;
+  }
+
+  function appendMessage(role, text, time) {
+    const isUser = role === 'user';
+    const wrapDiv = document.createElement('div');
+    wrapDiv.className = `d-flex gap-2 mb-3 ${isUser ? 'justify-content-end' : ''}`;
+
+    const avatarHtml = `<div class="chat-avatar ${isUser ? 'bg-secondary' : 'bg-primary'} text-white rounded-circle d-flex align-items-center justify-content-center flex-shrink-0" style="width:36px;height:36px;"><i class="bi bi-${isUser ? 'person-fill' : 'cpu-fill'}"></i></div>`;
+    const bubbleHtml = `<div><div class="chat-bubble ${isUser ? 'bubble-user' : 'bubble-ai'}">${text.replace(/\n/g,'<br>')}</div><div class="bubble-time ${isUser ? 'text-end me-1' : 'ms-2'}">${time || ''}</div></div>`;
+
+    wrapDiv.innerHTML = isUser ? `${bubbleHtml}${avatarHtml}` : `${avatarHtml}${bubbleHtml}`;
+    typingIndicator.parentNode.insertBefore(wrapDiv, typingIndicator);
+    scrollToBottom();
+  }
+
+  async function sendMessage() {
+    const msg = chatInput.value.trim();
+    if (!msg) return;
+    chatInput.value = '';
+    sendBtn.disabled = true;
+
+    const now = new Date().toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'});
+    appendMessage('user', msg, now);
+
+    typingIndicator.classList.remove('d-none');
+    scrollToBottom();
+
+    const tripId = tripCtx ? tripCtx.value : null;
+
+    try {
+      const res = await fetch('/api/chat', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({ message: msg, trip_id: tripId || undefined }),
+      });
+      const data = await res.json();
+      typingIndicator.classList.add('d-none');
+      appendMessage('assistant', data.response || 'Sorry, I could not respond right now.', data.timestamp || now);
+    } catch (e) {
+      typingIndicator.classList.add('d-none');
+      appendMessage('assistant', '⚠️ Network error. Please check your connection and try again.', now);
+    }
+    sendBtn.disabled = false;
+    chatInput.focus();
+  }
+
+  sendBtn.addEventListener('click', sendMessage);
+  chatInput.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMessage(); } });
+
+  // Suggestion chips
+  document.querySelectorAll('.suggestion-chip').forEach(chip => {
+    chip.addEventListener('click', function() {
+      chatInput.value = this.dataset.msg;
+      chatInput.focus();
+    });
+  });
+
+  scrollToBottom();
+</script>
+{% endblock %}

@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% block title %}Packing List — {{ trip.trip_name }}{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div class="container">
+    <h1 class="page-title"><i class="bi bi-bag-fill me-2"></i>Packing Assistant</h1>
+    <p class="page-sub">AI-generated packing checklist for {{ trip.destination }}</p>
+  </div>
+</div>
+
+<div class="container py-5">
+  <div class="row g-4">
+    <div class="col-lg-8">
+      <div class="card border-0 shadow-sm">
+        <div class="card-header d-flex justify-content-between align-items-center">
+          <span class="fw-semibold"><i class="bi bi-list-check me-2 text-primary"></i>{{ trip.destination }} — {{ trip.duration_days() }}-Day Packing List</span>
+          <button class="btn btn-sm btn-outline-primary" onclick="window.print()"><i class="bi bi-printer me-1"></i>Print</button>
+        </div>
+        <div class="card-body p-4">
+          {% set current_section = namespace(val='') %}
+          {% for item in packing_list %}
+            {% if item.startswith('## ') %}
+              {% set current_section.val = item.replace('## ','') %}
+              <h6 class="fw-bold text-primary mt-4 mb-2"><i class="bi bi-tags me-2"></i>{{ current_section.val }}</h6>
+              <hr class="mt-0 mb-3">
+            {% elif item.strip() %}
+              <div class="form-check mb-2">
+                <input class="form-check-input" type="checkbox" id="item_{{ loop.index }}" />
+                <label class="form-check-label" for="item_{{ loop.index }}">{{ item.strip().lstrip('• ') }}</label>
+              </div>
+            {% endif %}
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+
+    <div class="col-lg-4">
+      <div class="card border-0 shadow-sm mb-4">
+        <div class="card-header fw-semibold"><i class="bi bi-info-circle me-2 text-primary"></i>Trip Details</div>
+        <div class="card-body small">
+          <p><i class="bi bi-geo-alt-fill me-2 text-primary"></i><strong>{{ trip.destination }}</strong></p>
+          <p><i class="bi bi-calendar3 me-2 text-primary"></i>{{ trip.start_date }} → {{ trip.end_date }}</p>
+          <p><i class="bi bi-moon me-2 text-primary"></i>{{ trip.duration_days() }} days</p>
+          <p><i class="bi bi-people me-2 text-primary"></i>{{ trip.num_travelers }} traveller(s)</p>
+        </div>
+      </div>
+      <a href="{{ url_for('trips.view_trip', trip_id=trip.id) }}" class="btn btn-primary w-100 mb-2">
+        <i class="bi bi-arrow-left me-2"></i>Back to Itinerary
+      </a>
+      <a href="{{ url_for('trips.download_pdf', trip_id=trip.id) }}" class="btn btn-outline-secondary w-100">
+        <i class="bi bi-file-pdf me-2"></i>Download PDF
+      </a>
+    </div>
+  </div>
+</div>
+{% endblock %}

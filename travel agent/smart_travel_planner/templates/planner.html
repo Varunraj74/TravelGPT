@@ -1,0 +1,236 @@
+{% extends "base.html" %}
+{% block title %}Plan Your Trip — TravelAI{% endblock %}
+{% block extra_css %}
+<style>
+  .interest-btn { cursor: pointer; transition: all .2s; }
+  .interest-btn input:checked + .interest-label { background: var(--bs-primary); color: #fff; border-color: var(--bs-primary); }
+  .interest-label { display: flex; align-items: center; gap: .4rem; padding: .45rem 1rem; border: 2px solid #dee2e6; border-radius: 50px; font-size: .875rem; cursor: pointer; transition: all .2s; white-space: nowrap; }
+  .interest-label:hover { border-color: var(--bs-primary); color: var(--bs-primary); }
+  .form-section { background: #fff; border-radius: 16px; padding: 2rem; box-shadow: 0 2px 12px rgba(0,0,0,.06); margin-bottom: 1.5rem; }
+  .form-section-title { font-size: 1rem; font-weight: 700; color: #1a56db; border-left: 3px solid #1a56db; padding-left: .75rem; margin-bottom: 1.25rem; }
+</style>
+{% endblock %}
+
+{% block content %}
+<!-- Page Header -->
+<div class="page-header">
+  <div class="container">
+    <h1 class="page-title"><i class="bi bi-magic me-2"></i>Plan Your Trip with AI</h1>
+    <p class="page-sub">Fill in your details and IBM Granite AI will craft your perfect itinerary.</p>
+    <nav aria-label="breadcrumb"><ol class="breadcrumb mb-0 justify-content-center"><li class="breadcrumb-item"><a href="{{ url_for('main.index') }}">Home</a></li><li class="breadcrumb-item active">Plan Trip</li></ol></nav>
+  </div>
+</div>
+
+<div class="container py-5">
+  {% if not current_user.is_authenticated %}
+  <div class="alert alert-info d-flex align-items-center gap-2 mb-4" role="alert">
+    <i class="bi bi-info-circle-fill fs-5"></i>
+    <span><a href="{{ url_for('auth.login') }}" class="fw-semibold">Log in</a> or <a href="{{ url_for('auth.register') }}" class="fw-semibold">create a free account</a> to save your trip and access AI features.</span>
+  </div>
+  {% endif %}
+
+  <form action="{{ url_for('trips.create_trip') }}" method="POST" id="plannerForm">
+    <div class="row g-4">
+      <!-- LEFT: Main Form -->
+      <div class="col-lg-8">
+
+        <!-- Section 1: Destination -->
+        <div class="form-section">
+          <div class="form-section-title"><i class="bi bi-geo-alt-fill me-2"></i>Destination & Dates</div>
+          <div class="row g-3">
+            <div class="col-md-6">
+              <label class="form-label">Trip Name <span class="text-muted">(optional)</span></label>
+              <input type="text" class="form-control" name="trip_name" placeholder="e.g. Bali Family Vacation" value="{{ request.args.get('dest','') + ' Adventure' if request.args.get('dest') else '' }}" />
+            </div>
+            <div class="col-md-6">
+              <label class="form-label fw-semibold">Starting From <span class="text-danger">*</span></label>
+              <div class="input-group">
+                <span class="input-group-text"><i class="bi bi-geo"></i></span>
+                <input type="text" class="form-control" name="origin" placeholder="Your city / airport" required />
+              </div>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label fw-semibold">Destination <span class="text-danger">*</span></label>
+              <div class="input-group">
+                <span class="input-group-text"><i class="bi bi-geo-alt-fill text-primary"></i></span>
+                <input type="text" class="form-control" name="destination" placeholder="Paris, Tokyo, Bali…" required value="{{ request.args.get('dest','') }}" />
+              </div>
+            </div>
+            <div class="col-md-3">
+              <label class="form-label fw-semibold">Start Date <span class="text-danger">*</span></label>
+              <input type="date" class="form-control" name="start_date" id="startDate" required />
+            </div>
+            <div class="col-md-3">
+              <label class="form-label fw-semibold">End Date <span class="text-danger">*</span></label>
+              <input type="date" class="form-control" name="end_date" id="endDate" required />
+            </div>
+          </div>
+          <div id="tripDuration" class="mt-2 text-primary small fw-semibold d-none">
+            <i class="bi bi-clock me-1"></i><span id="durationText"></span>
+          </div>
+        </div>
+
+        <!-- Section 2: Travellers & Budget -->
+        <div class="form-section">
+          <div class="form-section-title"><i class="bi bi-people-fill me-2"></i>Travellers & Budget</div>
+          <div class="row g-3">
+            <div class="col-md-3">
+              <label class="form-label fw-semibold">Travellers</label>
+              <input type="number" class="form-control" name="num_travelers" value="{{ request.args.get('travelers','1') }}" min="1" max="50" />
+            </div>
+            <div class="col-md-3">
+              <label class="form-label fw-semibold">Currency</label>
+              <select class="form-select" name="currency">
+                <option value="USD">USD $</option>
+                <option value="EUR">EUR €</option>
+                <option value="GBP">GBP £</option>
+                <option value="INR">INR ₹</option>
+                <option value="JPY">JPY ¥</option>
+                <option value="AUD">AUD A$</option>
+              </select>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label fw-semibold">Total Budget</label>
+              <div class="input-group">
+                <span class="input-group-text"><i class="bi bi-currency-dollar"></i></span>
+                <input type="number" class="form-control" name="budget" placeholder="e.g. 2000" min="0" />
+                <span class="input-group-text text-muted small">total</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Section 3: Travel Preferences -->
+        <div class="form-section">
+          <div class="form-section-title"><i class="bi bi-sliders me-2"></i>Travel Preferences</div>
+          <div class="row g-3">
+            <div class="col-md-6">
+              <label class="form-label fw-semibold">Transport Type</label>
+              <select class="form-select" name="transport_type">
+                <option value="flight">✈️ Flight</option>
+                <option value="train">🚂 Train</option>
+                <option value="car">🚗 Road Trip</option>
+                <option value="bus">🚌 Bus</option>
+                <option value="cruise">🚢 Cruise</option>
+                <option value="mixed">🔀 Mixed Transport</option>
+              </select>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label fw-semibold">Accommodation Type</label>
+              <select class="form-select" name="accommodation_type">
+                <option value="hotel">🏨 Hotel</option>
+                <option value="resort">🏖️ Resort</option>
+                <option value="hostel">🛏️ Hostel / Budget</option>
+                <option value="airbnb">🏠 Airbnb / Apartment</option>
+                <option value="luxury">👑 Luxury Hotel</option>
+                <option value="camping">⛺ Camping</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <!-- Section 4: Interests -->
+        <div class="form-section">
+          <div class="form-section-title"><i class="bi bi-heart-fill me-2"></i>Your Interests</div>
+          <p class="text-muted small mb-3">Select all that apply — AI will tailor your itinerary accordingly.</p>
+          <div class="d-flex flex-wrap gap-2">
+            {% for icon, label, val in [
+              ("🏔️","Adventure","adventure"),
+              ("🌿","Nature","nature"),
+              ("🍜","Food & Cuisine","food"),
+              ("🏛️","Historical","historical"),
+              ("🛍️","Shopping","shopping"),
+              ("🏖️","Beaches","beaches"),
+              ("🦁","Wildlife","wildlife"),
+              ("🎨","Art & Culture","art"),
+              ("🎵","Music & Nightlife","nightlife"),
+              ("⛷️","Winter Sports","winter_sports"),
+              ("🧘","Wellness & Spa","wellness"),
+              ("🙏","Spiritual","spiritual"),
+              ("📸","Photography","photography"),
+              ("🏃","Sports","sports"),
+            ] %}
+            <label class="interest-btn">
+              <input type="checkbox" name="interests" value="{{ val }}" class="d-none" />
+              <span class="interest-label">{{ icon }} {{ label }}</span>
+            </label>
+            {% endfor %}
+          </div>
+        </div>
+      </div>
+
+      <!-- RIGHT: Summary Card -->
+      <div class="col-lg-4">
+        <div class="sticky-top" style="top: 80px;">
+          <div class="form-section text-center">
+            <div class="ai-preview-icon mb-3"><i class="bi bi-cpu-fill text-primary fs-1"></i></div>
+            <h5 class="fw-bold">AI Will Generate</h5>
+            <ul class="list-unstyled text-start mt-3 small">
+              {% for item in ["Day-by-day itinerary","Top attractions","Restaurant picks","Hotel recommendations","Local transport guide","Weather forecast","Budget breakdown","Safety tips","Packing checklist","Travel tips"] %}
+              <li class="d-flex align-items-center gap-2 mb-2">
+                <i class="bi bi-check-circle-fill text-success"></i>{{ item }}
+              </li>
+              {% endfor %}
+            </ul>
+            <button type="submit" class="btn btn-primary btn-lg w-100 mt-3" id="generateBtn">
+              <span class="btn-text"><i class="bi bi-magic me-2"></i>Generate AI Itinerary</span>
+              <span class="btn-loading d-none"><span class="spinner-border spinner-border-sm me-2"></span>Generating…</span>
+            </button>
+            <p class="text-muted small mt-2">Powered by IBM Granite AI</p>
+          </div>
+
+          <!-- AI Tips Preview -->
+          <div class="form-section mt-3">
+            <div class="form-section-title"><i class="bi bi-lightbulb-fill me-2 text-warning"></i>Quick Tips</div>
+            <ul class="list-unstyled small text-muted">
+              <li class="mb-2"><i class="bi bi-arrow-right-circle me-1 text-primary"></i>The more interests you select, the better the AI recommendation.</li>
+              <li class="mb-2"><i class="bi bi-arrow-right-circle me-1 text-primary"></i>Add a realistic budget for accurate cost estimates.</li>
+              <li class="mb-2"><i class="bi bi-arrow-right-circle me-1 text-primary"></i>You can download your itinerary as a PDF report.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </div>
+  </form>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  // Auto-calculate trip duration
+  const startEl = document.getElementById('startDate');
+  const endEl = document.getElementById('endDate');
+  const durationDiv = document.getElementById('tripDuration');
+  const durationText = document.getElementById('durationText');
+
+  // Set min dates to today
+  const today = new Date().toISOString().split('T')[0];
+  startEl.min = today;
+  endEl.min = today;
+
+  function calcDuration() {
+    if (startEl.value && endEl.value) {
+      const diff = (new Date(endEl.value) - new Date(startEl.value)) / 86400000;
+      if (diff > 0) {
+        durationText.textContent = `${diff} day${diff > 1 ? 's' : ''} trip`;
+        durationDiv.classList.remove('d-none');
+      }
+    }
+  }
+  startEl.addEventListener('change', calcDuration);
+  endEl.addEventListener('change', calcDuration);
+
+  // Loading state on submit
+  document.getElementById('plannerForm').addEventListener('submit', function() {
+    {% if current_user.is_authenticated %}
+    const btn = document.getElementById('generateBtn');
+    btn.querySelector('.btn-text').classList.add('d-none');
+    btn.querySelector('.btn-loading').classList.remove('d-none');
+    btn.disabled = true;
+    {% else %}
+    window.location.href = "{{ url_for('auth.login') }}?next={{ url_for('trips.planner') }}";
+    return false;
+    {% endif %}
+  });
+</script>
+{% endblock %}

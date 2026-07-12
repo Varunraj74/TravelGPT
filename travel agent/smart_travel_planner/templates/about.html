@@ -1,0 +1,87 @@
+{% extends "base.html" %}
+{% block title %}About — TravelAI{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div class="container text-center">
+    <h1 class="page-title">About Smart Travel Planner AI</h1>
+    <p class="page-sub">Powered by IBM watsonx.ai and the Granite Language Model</p>
+  </div>
+</div>
+
+<div class="container py-5">
+  <div class="row g-5 align-items-center mb-6">
+    <div class="col-lg-6">
+      <span class="section-badge">Our Mission</span>
+      <h2 class="section-title mt-2">Making Intelligent Travel Planning Accessible</h2>
+      <p class="text-muted">Smart Travel Planner AI combines the power of IBM watsonx.ai's Granite large language model with intuitive travel planning tools to deliver personalised, AI-generated itineraries in seconds.</p>
+      <p class="text-muted">Whether you're a solo backpacker, family traveller, or luxury seeker — TravelAI crafts a plan tailored exactly to your preferences, budget, and travel style.</p>
+      <a href="{{ url_for('trips.planner') }}" class="btn btn-primary mt-3">
+        <i class="bi bi-magic me-2"></i>Start Planning Now
+      </a>
+    </div>
+    <div class="col-lg-6">
+      <div class="row g-3">
+        {% for icon, title, desc, color in [
+          ("bi-cpu-fill","IBM Granite AI","Advanced language model for personalised recommendations.","primary"),
+          ("bi-shield-fill-check","Safe & Private","Your data is stored securely and never shared.","success"),
+          ("bi-lightning-fill","Instant Results","Generate a full itinerary in under 30 seconds.","warning"),
+          ("bi-file-earmark-pdf-fill","PDF Reports","Download beautifully formatted itinerary PDFs.","danger"),
+        ] %}
+        <div class="col-md-6">
+          <div class="feature-card h-100">
+            <i class="bi {{ icon }} text-{{ color }} fs-2 mb-2"></i>
+            <h6 class="fw-semibold">{{ title }}</h6>
+            <p class="text-muted small mb-0">{{ desc }}</p>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+
+  <!-- Tech Stack -->
+  <div class="section-header text-center mb-5">
+    <span class="section-badge">Technology Stack</span>
+    <h2 class="section-title">Built With World-Class Tech</h2>
+  </div>
+  <div class="row g-4 justify-content-center mb-6">
+    {% for tech, desc, icon, color in [
+      ("IBM watsonx.ai","Enterprise AI platform for Granite model inference.","bi-cpu","primary"),
+      ("IBM Granite","State-of-the-art open language model from IBM Research.","bi-diagram-3","secondary"),
+      ("IBM watsonx Orchestrate","AI automation and workflow orchestration platform.","bi-arrow-repeat","info"),
+      ("Python Flask","Lightweight and powerful Python web framework.","bi-code-slash","success"),
+      ("SQLite","Embedded database for local persistent storage.","bi-database","warning"),
+      ("ReportLab","Professional PDF generation library for reports.","bi-file-pdf","danger"),
+      ("Bootstrap 5","Modern responsive CSS framework.","bi-columns-gap","primary"),
+      ("Open-Meteo","Free weather API for live forecasts.","bi-cloud-sun","info"),
+    ] %}
+    <div class="col-md-3 col-sm-6">
+      <div class="feature-card text-center h-100">
+        <div class="feature-icon-wrap bg-{{ color }}-subtle mx-auto mb-3">
+          <i class="bi {{ icon }} text-{{ color }} fs-3"></i>
+        </div>
+        <h6 class="fw-semibold">{{ tech }}</h6>
+        <p class="text-muted x-small mb-0">{{ desc }}</p>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+
+  <!-- Features Summary -->
+  <div class="card border-0 bg-primary text-white rounded-4 p-5 text-center">
+    <h2 class="fw-bold mb-3">Ready to Explore the World?</h2>
+    <p class="text-white-50 mb-4">Create a free account and let IBM Granite AI build your perfect itinerary.</p>
+    <div class="d-flex justify-content-center gap-3 flex-wrap">
+      <a href="{{ url_for('trips.planner') }}" class="btn btn-light btn-lg px-5">
+        <i class="bi bi-magic me-2"></i>Plan a Trip
+      </a>
+      {% if not current_user.is_authenticated %}
+      <a href="{{ url_for('auth.register') }}" class="btn btn-outline-light btn-lg px-5">
+        <i class="bi bi-person-plus me-2"></i>Sign Up Free
+      </a>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}
